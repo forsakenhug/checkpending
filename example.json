@@ -1,0 +1,23 @@
+{
+  "check": "build",
+  "workflow": ".github/workflows/ci.yml",
+  "sha": "0123456789abcdef0123456789abcdef01234567",
+  "event": "pull_request",
+  "evidence_complete": true,
+  "base_branch": "main",
+  "changed_files": [
+    "README.md",
+    "docs/start.md"
+  ],
+  "reported_contexts": [],
+  "workflow_run_observed": false,
+  "filters": {
+    "branches": [
+      "main"
+    ],
+    "paths": [
+      "src/**",
+      "!src/generated/**"
+    ]
+  }
+}
