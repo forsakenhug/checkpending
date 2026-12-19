@@ -26,8 +26,33 @@ def compile_rule(rule):
     if not rule or re.search(r"[?+\[\]\\!{}]", rule):
         raise ValueError(f"unsupported GitHub filter pattern: {rule!r}")
     pieces = re.split(r"(\*\*/|\*\*|\*)", rule)
-    tokens = {"**/": "(?:[^/]+/)*", "**": ".*", "*": "[^/]*"}
-    return negated, re.compile("".join(tokens.get(part, re.escape(part)) for part in pieces))
+    if len(rule) > 1024 or len(pieces) > 65:
+        raise ValueError("filter pattern is too long or has too many wildcards")
+    return negated, [part for part in pieces if part]
+
+
+def matches(value, pieces):
+    # Advance possible offsets instead of backtracking over wildcard runs.
+    offsets = {0}
+    for part in pieces:
+        if part in {"*", "**", "**/"}:
+            new = set(offsets)
+            active = False
+            for i, ch in enumerate(value):
+                active = active or i in offsets
+                if part == "**/":
+                    if active and ch == "/":
+                        new.add(i + 1)
+                elif active and (part == "**" or ch != "/"):
+                    new.add(i + 1)
+                else:
+                    active = False
+            offsets = new
+        else:
+            offsets = {i + len(part) for i in offsets if value.startswith(part, i)}
+        if not offsets:
+            return False
+    return len(value) in offsets
 
 
 def apply_rules(value, patterns, ignore=False):
@@ -36,7 +61,7 @@ def apply_rules(value, patterns, ignore=False):
         negated, matcher = compile_rule(pattern)
         if ignore and negated:
             raise ValueError("negation is not supported in *-ignore filters")
-        if matcher.fullmatch(value):
+        if matches(value, matcher):
             selected = negated if ignore else not negated
     return selected
 
